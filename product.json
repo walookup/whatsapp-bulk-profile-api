@@ -1,26 +1,30 @@
 {
-  "name": "WhatsApp bulk avatar check",
+  "name": "WhatsApp Avatar Analysis API",
   "brand": "WA Lookup",
   "repository": "walookup/whatsapp-bulk-profile-api",
-  "description": "Check WhatsApp registration and avatar availability, and get the public avatar URL for an authorized list.",
+  "description": "Check whether a number has a WhatsApp avatar, get the image URL, and read the portrait attributes of that avatar.",
   "official_site": "https://walookup.com",
-  "landing_page": "https://walookup.com/products/ws_avatar_batch",
   "canonical_docs": "https://walookup.com/api-docs",
-  "base_url": "https://walookup.com",
+  "base_url": "https://api.walookup.com",
   "auth": {
     "type": "api_key",
-    "header": "X-API-Key"
+    "header": "X-API-Key",
+    "env": "WALOOKUP_API_KEY"
   },
-  "mode": "async-bulk",
-  "product": "ws_avatar_batch",
-  "identifier_kind": "phone",
-  "requires_country": true,
   "endpoints": {
-    "submit": {
+    "single": {
+      "method": "POST",
+      "path": "/api/v1/check"
+    },
+    "batch": {
+      "method": "POST",
+      "path": "/api/v1/batch-check"
+    },
+    "bulk_submit": {
       "method": "POST",
       "path": "/api/v1/bulk-tasks"
     },
-    "status": {
+    "bulk_status": {
       "method": "GET",
       "path": "/api/v1/bulk-tasks/{id}"
     },
@@ -29,44 +33,49 @@
       "path": "/api/v1/balance"
     }
   },
-  "limits": {
-    "min_items": 1000,
-    "max_items": 500000,
-    "poll_interval_seconds": 30,
-    "file_formats": [
-      "txt",
-      "csv"
-    ]
-  },
-  "result_fields": [
+  "products": [
     {
-      "name": "identifier",
-      "example": "12345678900",
-      "description": "Submitted identifier, used to join the result to the input. Phone identifiers include their country code."
+      "code": "ws_profile",
+      "name": "WhatsApp Avatar Analysis",
+      "mode": "sync",
+      "input": "phone",
+      "landing_page": "https://walookup.com/products/ws_profile",
+      "fields": [
+        "registered",
+        "avatar",
+        "avatar_url",
+        "category",
+        "age",
+        "gender",
+        "skin_color",
+        "hair_color"
+      ]
     },
     {
-      "name": "activated",
-      "example": "true",
-      "description": "The determined positive/negative signal for this product; interpret it in the product context."
-    },
-    {
-      "name": "avatar",
-      "example": "true",
-      "description": "Whether an avatar is available."
-    },
-    {
-      "name": "avatar_url",
-      "example": "https://pps.whatsapp.net/v/example.jpg",
-      "description": "Public avatar URL when available; an empty value does not reveal a private image."
+      "code": "ws_profile_batch",
+      "name": "WhatsApp Bulk Avatar Analysis",
+      "mode": "bulk",
+      "input": "phone",
+      "landing_page": "https://walookup.com/products/ws_profile_batch",
+      "fields": [
+        "identifier",
+        "registered",
+        "avatar_url",
+        "category",
+        "age",
+        "gender",
+        "skin_color",
+        "hair_color"
+      ],
+      "bulk": {
+        "min_items": 1,
+        "max_items": 500000,
+        "min_billable": 500,
+        "country_required": true
+      }
     }
   ],
-  "statuses": [
-    "processing",
-    "success",
-    "failed"
-  ],
   "pricing_url": "https://walookup.com/pricing",
-  "maintainer": "WA Lookup",
   "license": "MIT",
-  "last_reviewed": "2026-10-30"
+  "last_reviewed": "2026-11-30"
 }

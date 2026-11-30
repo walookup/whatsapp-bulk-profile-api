@@ -1,4 +1,7 @@
 .DS_Store
 .env
 *.log
-results*
+result*.csv
+node_modules/
+bin/
+obj/

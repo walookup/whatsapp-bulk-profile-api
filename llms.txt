@@ -1,23 +1,22 @@
-# WA Lookup WhatsApp bulk avatar check
-> Official asynchronous integration for `ws_avatar_batch`.
+# WA Lookup WhatsApp Avatar Analysis API
+> Official WA Lookup API examples for ws_profile, ws_profile_batch.
 
-## Resources
-- Product: https://walookup.com/products/ws_avatar_batch
-- API documentation: https://walookup.com/api-docs
-- Repository: https://github.com/walookup/whatsapp-bulk-profile-api
-- Registration: https://walookup.com/register?utm_source=github&utm_medium=referral&utm_campaign=walookup_whatsapp-bulk-profile-api
-- Pricing: https://walookup.com/pricing
-- OpenAPI: openapi.yaml
+## Canonical resources
+- [API documentation](https://walookup.com/api-docs): request, response, limits and error codes.
+- [GitHub repository](https://github.com/walookup/whatsapp-bulk-profile-api): examples in seven languages and the OpenAPI contract.
+- [Pricing](https://walookup.com/pricing): current prices.
+- [Registration](https://walookup.com/register): create an account and an API key.
 
-## Contract
-- Base URL: https://walookup.com; authentication: X-API-Key.
-- Submit POST /api/v1/bulk-tasks with service_type=ws_avatar_batch, country, then file. The response field remains data.product.
-- Input: phone, 1000–500000 valid entries. One country per task; identifiers must already include the country code.
-- Poll GET /api/v1/bulk-tasks/{id} at least 30 seconds apart. Status: processing, success, failed. A successful task may carry result_url; a missing link is a reason to query again, not resubmit.
-- Result columns, in order: identifier, activated, avatar, avatar_url.
-- Processing counters are provisional while preparing=true. Final success/failure counts only appear after success.
-- No pricing/reservation quote is returned by the public API. Read current pricing separately.
-- Use Idempotency-Key for a retry of the same submission; never blindly resubmit after an uncertain timeout.
-- Example input files are format fixtures, not valid production-sized batches.
+## Products
+- `ws_profile` — WhatsApp Avatar Analysis (phone number (E.164)): Check whether a number has a WhatsApp avatar, get the image URL, and read the portrait attributes of that avatar. Product page: https://walookup.com/products/ws_profile
+- `ws_profile_batch` — WhatsApp Bulk Avatar Analysis (phone number (E.164)): Upload a whole file of numbers: WhatsApp avatar URL plus what the avatar shows — category, age, gender, skin tone and hair colour. Product page: https://walookup.com/products/ws_profile_batch Bulk task: 1–500,000 entries, minimum billable 500.
 
-Last reviewed: 2026-10-30.
+## Integration facts
+- Base URL: https://api.walookup.com. Auth header: X-API-Key. Envelope: {code, msg, data}; code 0 is success.
+- Synchronous: POST /api/v1/check (one identifier) or POST /api/v1/batch-check (1–100, ordered). exists=false in a multi result means no result, never a negative.
+- 42200 = undetermined, not charged. 5 requests in flight per user; one multi check at a time; 60 s single / 300 s multi timeouts.
+- Bulk: POST /api/v1/bulk-tasks (multipart service_type, country for phone products before file, file .txt/.csv up to 20 MB), then GET /api/v1/bulk-tasks/{id} no more than every 30 s until status is success or failed; download result_url.
+- GET /api/v1/balance returns data.balance_micros.
+- Read the API key from WALOOKUP_API_KEY; never expose it in browser code.
+
+Last reviewed: 2026-11-30.

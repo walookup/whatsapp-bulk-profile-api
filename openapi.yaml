@@ -1,29 +1,173 @@
 openapi: 3.0.3
 info:
-  title: WhatsApp bulk avatar check
-  version: 1.1.0
-  description: Check WhatsApp registration and avatar availability, and get the public avatar URL for an authorized
-    list.
+  title: WA Lookup WhatsApp Avatar Analysis API
+  version: '2026-11-30'
+  description: Official WA Lookup contract for ws_profile, ws_profile_batch.
   contact:
-    name: WA Lookup
-    url: https://walookup.com/products/ws_avatar_batch
-  license:
-    name: MIT
-    url: https://opensource.org/license/mit
-externalDocs:
-  description: WA Lookup API documentation
-  url: https://walookup.com/api-docs
+    url: https://walookup.com/api-docs
 servers:
-- url: https://walookup.com
+- url: https://api.walookup.com
 security:
-- ApiKeyAuth: []
+- apiKey: []
+x-products:
+- code: ws_profile
+  name: WhatsApp Avatar Analysis
+  mode: sync
+  input: phone
+  landing_page: https://walookup.com/products/ws_profile
+  fields:
+  - registered
+  - avatar
+  - avatar_url
+  - category
+  - age
+  - gender
+  - skin_color
+  - hair_color
+- code: ws_profile_batch
+  name: WhatsApp Bulk Avatar Analysis
+  mode: bulk
+  input: phone
+  landing_page: https://walookup.com/products/ws_profile_batch
+  fields:
+  - identifier
+  - registered
+  - avatar_url
+  - category
+  - age
+  - gender
+  - skin_color
+  - hair_color
+  bulk:
+    min_items: 1
+    max_items: 500000
+    min_billable: 500
+    country_required: true
 paths:
+  /api/v1/balance:
+    get:
+      operationId: getBalance
+      summary: Read the balance in USD micros
+      responses:
+        '200':
+          description: Balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+        '401': &id001
+          description: Missing or invalid API key (40100)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/check:
+    post:
+      operationId: check
+      summary: Check one identifier synchronously
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - service_type
+              - identifier
+              properties:
+                service_type: &id002
+                  type: string
+                  enum:
+                  - ws_profile
+                identifier:
+                  type: string
+      responses:
+        '200':
+          description: Determined result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckResult'
+        '422':
+          description: Undetermined (42200), not charged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400': &id003
+          description: Invalid request (40000, 40001, 40002)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401': *id001
+        '402': &id004
+          description: Insufficient balance (40200)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429': &id005
+          description: Rate or concurrency limit (42900, 42901)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503': &id006
+          description: At capacity or maintenance (50303, 50300)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Timed out (50400), not charged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/batch-check:
+    post:
+      operationId: batchCheck
+      summary: Check 1–100 identifiers synchronously
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - service_type
+              - identifiers
+              properties:
+                service_type: *id002
+                identifiers:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Ordered results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResult'
+        '400': *id003
+        '401': *id001
+        '402': *id004
+        '429': *id005
+        '503': *id006
+        '504':
+          description: Timed out (50400); whole batch refunded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/bulk-tasks:
     post:
-      summary: Submit a ws_avatar_batch task
-      description: Send service_type and, for phone lists, country before file in the multipart body, or in
-        the query string. Response data.product is the selected product; its name is unchanged. Do not automatically
-        repeat an uncertain submission.
+      operationId: createBulkTask
+      summary: Upload a file as a bulk task
       parameters:
       - name: Idempotency-Key
         in: header
@@ -31,7 +175,6 @@ paths:
         schema:
           type: string
           maxLength: 128
-        description: Use the same key for a retry of the same submission.
       requestBody:
         required: true
         content:
@@ -40,64 +183,35 @@ paths:
               type: object
               required:
               - service_type
-              - country
               - file
               properties:
                 service_type:
                   type: string
                   enum:
-                  - ws_avatar_batch
+                  - ws_profile_batch
                 country:
                   type: string
-                  pattern: ^[A-Z]{2}$
-                  example: US
-                  description: ISO 3166-1 country of the phone list. Numbers must already include their country
-                    code.
+                  description: ISO 3166-1 alpha-2; required for phone products; must precede file.
                 file:
                   type: string
                   format: binary
-                  description: One phone per line; 1,000–500,000 valid entries after preprocessing. Example
-                    files only illustrate the format.
+                  description: .txt or .csv, one identifier per line, up to 20 MB.
       responses:
         '200':
-          description: Task accepted with processing status; no result URL or final counters yet.
+          description: Task accepted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TaskEnvelope'
-        '400':
-          description: Invalid fields, multipart order, file, or input.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: Invalid API key.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '402':
-          description: Insufficient balance.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          description: Rate limited or concurrency limit reached; honor Retry-After.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: Temporary maintenance or unavailable dependency.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/BulkTask'
+        '400': *id003
+        '401': *id001
+        '402': *id004
+        '429': *id005
+        '503': *id006
   /api/v1/bulk-tasks/{id}:
     get:
-      summary: Read task status and result URL
+      operationId: getBulkTask
+      summary: Read a bulk task; result_url appears on success
       parameters:
       - name: id
         in: path
@@ -106,43 +220,15 @@ paths:
           type: string
       responses:
         '200':
-          description: processing, success or failed. Poll at least 30 seconds apart. Only success can include
-            result_url.
+          description: Task
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TaskEnvelope'
-        '401':
-          description: Invalid API key.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Unknown task.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          description: Rate limited; honor Retry-After.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /api/v1/balance:
-    get:
-      summary: Read balance
-      responses:
-        '200':
-          description: Current balance.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BalanceEnvelope'
+                $ref: '#/components/schemas/BulkTask'
+        '401': *id001
 components:
   securitySchemes:
-    ApiKeyAuth:
+    apiKey:
       type: apiKey
       in: header
       name: X-API-Key
@@ -155,108 +241,144 @@ components:
       properties:
         code:
           type: integer
-          description: Non-zero API error code.
         msg:
           type: string
-      description: An HTTP/API error is not a determined negative result.
-    BalanceEnvelope:
+        data:
+          nullable: true
+    Balance:
       type: object
-      required:
-      - code
-      - msg
-      - data
       properties:
         code:
           type: integer
-          enum:
-          - 0
         msg:
           type: string
         data:
           type: object
-          required:
-          - balance_micros
           properties:
             balance_micros:
               type: integer
               format: int64
-              description: USD micros; 1,000,000 equals USD 1.
-    Task:
+    CheckResult:
       type: object
-      required:
-      - id
-      - product
-      - status
-      - submitted_lines
-      - total
-      - invalid_cnt
-      - no_code_cnt
-      - other_country_cnt
-      - duplicate_cnt
-      - preparing
-      - created_at
-      properties:
-        id:
-          type: string
-        product:
-          type: string
-          enum:
-          - ws_avatar_batch
-        status:
-          type: string
-          enum:
-          - processing
-          - success
-          - failed
-        country:
-          type: string
-          description: Present for phone tasks; omitted for email/username tasks.
-        submitted_lines:
-          type: integer
-        total:
-          type: integer
-          description: Valid input count after preprocessing; preliminary while preparing=true.
-        invalid_cnt:
-          type: integer
-        no_code_cnt:
-          type: integer
-        other_country_cnt:
-          type: integer
-        duplicate_cnt:
-          type: integer
-        preparing:
-          type: boolean
-        success_cnt:
-          type: integer
-          description: Present only after success.
-        failure_cnt:
-          type: integer
-          description: Present only after success.
-        result_url:
-          type: string
-          format: uri
-          description: Optional on success; if temporarily absent, query the same task again after at least
-            30 seconds. Never resubmit just to obtain a link.
-        reason:
-          type: string
-          description: Failure reason when failed.
-        reason_detail:
-          type: string
-        created_at:
-          type: string
-          format: date-time
-    TaskEnvelope:
-      type: object
-      required:
-      - code
-      - msg
-      - data
       properties:
         code:
           type: integer
-          enum:
-          - 0
+          example: 0
         msg:
           type: string
         data:
-          $ref: '#/components/schemas/Task'
+          type: object
+          properties:
+            service_type:
+              type: string
+            identifier: &id007
+              type: string
+            registered: &id008
+              type: boolean
+              description: Whether the number is registered on WhatsApp.
+            avatar: &id009
+              type: boolean
+              description: Whether an avatar is set.
+            avatar_url: &id010
+              type: string
+              description: URL of the avatar; empty string when no photo is set.
+            category: &id011
+              type: string
+              description: 'What the picture is: individual portrait, group photo, game avatar, cartoon avatar,
+                landscape, pet avatar or object. unknown when no portrait could be produced.'
+            age: &id012
+              type: integer
+              description: Estimated age as an integer, accurate to about 3 years and clamped to 0-80. Omitted when
+                it could not be estimated (for example when no gender was determined).
+            gender: &id013
+              type: string
+              description: male, female or unknown.
+            skin_color: &id014
+              type: string
+              description: Descriptive skin tone, for example white, east_asian or hispanic. Treat it as an open
+                set; unknown when not determined.
+            hair_color: &id015
+              type: string
+              description: Descriptive hair colour, for example black, brown, blond or gray white. Treat it as an
+                open set; unknown when not determined.
+    BatchResult:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: object
+          properties:
+            service_type:
+              type: string
+            total:
+              type: integer
+            succeeded:
+              type: integer
+            failed:
+              type: integer
+            results:
+              type: array
+              items:
+                type: object
+                properties:
+                  identifier: *id007
+                  registered: *id008
+                  avatar: *id009
+                  avatar_url: *id010
+                  category: *id011
+                  age: *id012
+                  gender: *id013
+                  skin_color: *id014
+                  hair_color: *id015
+                  exists:
+                    type: boolean
+                    description: false means no result for this item; never a negative answer.
+    BulkTask:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+            product:
+              type: string
+            status:
+              type: string
+              enum:
+              - processing
+              - success
+              - failed
+            country:
+              type: string
+            submitted_lines:
+              type: integer
+            total:
+              type: integer
+            invalid_cnt:
+              type: integer
+            no_code_cnt:
+              type: integer
+            other_country_cnt:
+              type: integer
+            duplicate_cnt:
+              type: integer
+            preparing:
+              type: boolean
+            success_cnt:
+              type: integer
+            failure_cnt:
+              type: integer
+            result_url:
+              type: string
+              format: uri
+            created_at:
+              type: string
+              format: date-time

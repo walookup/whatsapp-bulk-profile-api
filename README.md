@@ -1,107 +1,307 @@
-# WhatsApp bulk avatar check — official API examples | WA Lookup
+# WhatsApp Avatar Analysis API | WA Lookup
 
-Check WhatsApp registration and avatar availability, and get the public avatar URL for an authorized list.
+Check whether a number has a WhatsApp avatar, get the image URL, and read the portrait attributes of that avatar. This is the official WA Lookup example repository for synchronous single and multi checks (up to 100 numbers per request) and asynchronous bulk file tasks, with runnable clients in seven languages.
 
-This repository covers the **asynchronous, file-based** product `ws_avatar_batch`. Submit a file, keep the returned task ID, poll it, then use the result URL after success. It is separate from synchronous `/api/v1/check` and `/api/v1/batch-check` integrations.
-
-- **Product:** https://walookup.com/products/ws_avatar_batch
 - **API documentation:** https://walookup.com/api-docs
-- **API base URL:** `https://walookup.com`
-- **Authentication:** `X-API-Key`
+- **API base URL:** `https://api.walookup.com`
+- **Authentication:** `X-API-Key` header
 - **Get an API key:** https://walookup.com/register?utm_source=github&utm_medium=referral&utm_campaign=walookup_whatsapp-bulk-profile-api
+- **Pricing:** https://walookup.com/pricing
 
-## Typical uses
-- Audience segmentation
-- Targeted list splits
-- Avatar asset collection
-- First-pass account authenticity
+## Products in this repository
 
-## Submit an authorized list
+| Product | Code | How it runs | Input | Product page |
+|---|---|---|---|---|
+| WhatsApp Avatar Analysis | `ws_profile` | Synchronous (single or multi) | phone number (E.164) | https://walookup.com/products/ws_profile |
+| WhatsApp Bulk Avatar Analysis | `ws_profile_batch` | Bulk file task | phone number (E.164) | https://walookup.com/products/ws_profile_batch |
 
-Upload a `.txt` or one-column `.csv` file with **1,000–500,000 valid phone entries**. Use a single-country list of international numbers with an explicit country code. `country` selects that country; it does not add missing country codes. Invalid, missing-country-code, other-country and duplicate lines are counted separately during preprocessing.
+## WhatsApp Avatar Analysis (`ws_profile`)
 
-Send `service_type` and, for phone products, `country` **before `file`** in the multipart body. The request field is `service_type`; the response still calls the selected product `data.product`.
+Check whether a number has a WhatsApp avatar, get the image URL, and read the portrait attributes of that avatar.
 
-```bash
-curl -X POST 'https://walookup.com/api/v1/bulk-tasks' \
-  -H 'X-API-Key: YOUR_API_KEY' \
-  -F 'service_type=ws_avatar_batch' \
-  -F 'country=US' \
-  -F 'file=@numbers.txt'
-```
-
-For a retry of the same submission, use the same previously chosen `Idempotency-Key` header (up to 128 characters). Do not automatically resubmit after a timeout: the original request may already have created a task.
-
-The included `numbers.txt` is a tiny **format fixture**, not a production-sized list. Supply an authorized file that meets the product minimum; do not pad it with duplicates or invented identifiers. Example clients accept `FILE` to select your file.
-
-## Poll the same task and obtain results
+### Single check — `POST /api/v1/check`
 
 ```bash
-curl -fsS 'https://walookup.com/api/v1/bulk-tasks/TASK_ID' \
-  -H 'X-API-Key: YOUR_API_KEY'
+curl -X POST "https://api.walookup.com/api/v1/check" \
+  -H "X-API-Key: sk_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{ "service_type": "ws_profile", "identifier": "+12025550101" }'
 ```
 
-Read the `code`, then `data.status`. Poll **no more often than once every 30 seconds**:
+**Registered**
 
-- `processing`: keep the task ID and wait. `preparing=true` means input preprocessing is not complete; `total` is preliminary.
-- `success`: final `success_cnt` and `failure_cnt` are available. Use `result_url` to download the result. If the link is temporarily absent, query this task again after 30 seconds; do not submit a replacement task.
-- `failed`: report `reason` / `reason_detail` and stop polling. An HTTP 200 containing `data.status=failed` is a failed task.
+```json
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "service_type": "ws_profile",
+    "identifier": "+12025550101",
+    "registered": true,
+    "avatar": true,
+    "avatar_url": "<image url>",
+    "category": "individual portrait",
+    "age": 39,
+    "gender": "male",
+    "skin_color": "white",
+    "hair_color": "brown"
+  }
+}
+```
 
-The API does not return a progress percentage or pricing/reservation quote. Request fields, response fields, and examples are specified in [openapi.yaml](openapi.yaml).
+**Not registered**
 
-## Exported result fields
+```json
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "service_type": "ws_profile",
+    "identifier": "+12025550102",
+    "registered": false,
+    "avatar": false,
+    "avatar_url": "",
+    "category": "unknown",
+    "gender": "unknown",
+    "skin_color": "unknown",
+    "hair_color": "unknown"
+  }
+}
+```
 
-The current brand-side export uses these columns, in this order. Preserve their names when parsing the result; do not substitute upstream CSV headers.
-
-| Column | Example | Meaning |
+| Field | Type | Description |
 |---|---|---|
-| `identifier` | `12345678900` | Submitted identifier, used to join the result to the input. Phone identifiers include their country code. |
-| `activated` | `true` | The determined positive/negative signal for this product; interpret it in the product context. |
-| `avatar` | `true` | Whether an avatar is available. |
-| `avatar_url` | `https://pps.whatsapp.net/v/example.jpg` | Public avatar URL when available; an empty value does not reveal a private image. |
+| `registered` | boolean | Whether the number is registered on WhatsApp. |
+| `avatar` | boolean | Whether an avatar is set. |
+| `avatar_url` | string | URL of the avatar; empty string when no photo is set. |
+| `category` | string | What the picture is: individual portrait, group photo, game avatar, cartoon avatar, landscape, pet avatar or object. unknown when no portrait could be produced. |
+| `age` | integer | Estimated age as an integer, accurate to about 3 years and clamped to 0-80. Omitted when it could not be estimated (for example when no gender was determined). |
+| `gender` | string | male, female or unknown. |
+| `skin_color` | string | Descriptive skin tone, for example white, east_asian or hispanic. Treat it as an open set; unknown when not determined. |
+| `hair_color` | string | Descriptive hair colour, for example black, brown, blond or gray white. Treat it as an open set; unknown when not determined. |
 
-These are point-in-time product signals. Empty or unknown values are not proof of a negative fact; avatar attributes are image-derived estimates, not verified facts about a person.
+### Multi check — `POST /api/v1/batch-check`
 
-## Limits, billing and errors
+Send 1–100 numbers with one `service_type`. Results keep the input order and each item is billed on its own.
 
-| Contract | Value |
+```bash
+curl -X POST "https://api.walookup.com/api/v1/batch-check" \
+  -H "X-API-Key: sk_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{ "service_type": "ws_profile", "identifiers": ["+12025550101", "+12025550102", "12345"] }'
+```
+
+```json
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "service_type": "ws_profile",
+    "total": 3,
+    "succeeded": 2,
+    "failed": 1,
+    "results": [
+      {
+        "identifier": "+12025550101",
+        "exists": true,
+        "registered": true,
+        "avatar": true,
+        "avatar_url": "<image url>",
+        "category": "individual portrait",
+        "age": 39,
+        "gender": "male",
+        "skin_color": "white",
+        "hair_color": "brown"
+      },
+      {
+        "identifier": "+12025550102",
+        "exists": true,
+        "registered": false,
+        "avatar": false,
+        "avatar_url": "",
+        "category": "unknown",
+        "gender": "unknown",
+        "skin_color": "unknown",
+        "hair_color": "unknown"
+      },
+      {
+        "identifier": "12345",
+        "exists": false
+      }
+    ]
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `identifier` | string | Valid numbers are normalized to E.164. Invalid numbers retain the submitted value and return exists: false. |
+| `exists` | boolean | Whether this number produced a result. false means the format was invalid, the result was undetermined, or the check failed; when false, none of the fields below are present. |
+| `registered` | boolean | Whether the number is `registered`. Present only when `exists` is true, with the same meaning as the single check. |
+| `avatar` | boolean | Whether an avatar is set. |
+| `avatar_url` | string | URL of the avatar; empty string when no photo is set. |
+| `category` | string | What the picture is: individual portrait, group photo, game avatar, cartoon avatar, landscape, pet avatar or object. unknown when no portrait could be produced. |
+| `age` | integer | Estimated age as an integer, accurate to about 3 years and clamped to 0-80. Omitted when it could not be estimated (for example when no gender was determined). |
+| `gender` | string | male, female or unknown. |
+| `skin_color` | string | Descriptive skin tone, for example white, east_asian or hispanic. Treat it as an open set; unknown when not determined. |
+| `hair_color` | string | Descriptive hair colour, for example black, brown, blond or gray white. Treat it as an open set; unknown when not determined. |
+
+`exists: false` means the item has no result (invalid format, undetermined or failed). Never read it as a negative answer.
+
+## WhatsApp Bulk Avatar Analysis (`ws_profile_batch`)
+
+Upload a whole file of numbers: WhatsApp avatar URL plus what the avatar shows — category, age, gender, skin tone and hair colour.
+
+| Code | Entries per task | Minimum billable |
+|---|---|---|
+| `ws_profile_batch` | 1–500,000 | 500 |
+
+When a task has billable results, at least the minimum billable count is charged (0 = only the billable results). A task with no billable results is refunded in full.
+
+### Submit a task — `POST /api/v1/bulk-tasks`
+
+```bash
+curl -X POST "https://api.walookup.com/api/v1/bulk-tasks" \
+  -H "X-API-Key: sk_your_api_key" \
+  -F service_type=ws_profile_batch \
+  -F country=US \
+  -F file=@numbers.txt
+```
+
+```json
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "id": "3f9c2a7d8e4b4c1a9f0e6b2d5c8a7e13",
+    "product": "ws_profile_batch",
+    "status": "processing",
+    "country": "US",
+    "submitted_lines": 509,
+    "total": 509,
+    "invalid_cnt": 0,
+    "no_code_cnt": 0,
+    "other_country_cnt": 0,
+    "duplicate_cnt": 0,
+    "preparing": true,
+    "created_at": "2026-09-08T09:30:00Z"
+  }
+}
+```
+
+`country` is required and must come **before** `file` in the multipart body. Every number must carry its country code and belong to that country; other rows are left out and not charged.
+
+### Check the task — `GET /api/v1/bulk-tasks/{id}`
+
+```bash
+curl "https://api.walookup.com/api/v1/bulk-tasks/TASK_ID" \
+  -H "X-API-Key: sk_your_api_key"
+```
+
+```json
+{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "id": "3f9c2a7d8e4b4c1a9f0e6b2d5c8a7e13",
+    "product": "ws_profile_batch",
+    "status": "success",
+    "country": "US",
+    "submitted_lines": 509,
+    "total": 500,
+    "invalid_cnt": 3,
+    "no_code_cnt": 0,
+    "other_country_cnt": 0,
+    "duplicate_cnt": 6,
+    "preparing": false,
+    "success_cnt": 495,
+    "failure_cnt": 5,
+    "result_url": "https://…/result.csv",
+    "created_at": "2026-09-08T09:30:00Z"
+  }
+}
+```
+
+`status` is `processing`, `success` or `failed`. Poll no more often than every 30 seconds; when it is `success`, download `result_url`.
+
+**Result columns**
+
+| Column | Example | Description |
+|---|---|---|
+| `identifier` | 12345678900 | The submitted number as plain digits with the country code, no plus sign or spaces (e.g. 12345678900). |
+| `registered` | true | Whether the number is registered on WhatsApp: true or false. When it is not true, every other column in that row is left empty. |
+| `avatar_url` | https://cdn.example.com/v/example.jpg | Avatar URL; empty when the account has no avatar. |
+| `category` | individual portrait | What the avatar shows: individual portrait, group photo, cartoon avatar, pet avatar, landscape, object and so on; unknown when it cannot be recognised, empty when there is no avatar. |
+| `age` | 31 | Age estimated from the avatar; empty when it cannot be estimated. |
+| `gender` | male | Gender estimated from the avatar: male or female; unknown when it cannot be recognised, empty when there is no avatar. |
+| `skin_color` | east_asian | Skin tone estimated from the avatar, e.g. white, asian, east_asian; unknown when it cannot be recognised, empty when there is no avatar. |
+| `hair_color` | black | Hair colour estimated from the avatar, e.g. black, brown; unknown when it cannot be recognised, empty when there is no avatar. |
+
+## Limits, timeouts and errors
+
+- **5 requests in flight per user.** Single and multi checks share this limit; a multi request counts as one request. Only one multi check per account runs at a time.
+- **Timeouts:** 60 seconds for a single check, 300 seconds for a multi check. A timed-out multi check fails as a whole and is refunded in full.
+- Undetermined results return HTTP `422` with code `42200` and are not charged.
+- **Bulk files:** `.txt` or `.csv`, one identifier per line, up to 20 MB. An optional `Idempotency-Key` header (up to 128 characters) returns the original task when a submit is replayed.
+- Unused reserved balance is refunded when a task settles.
+- `GET /api/v1/balance` returns the balance in USD micros (`data.balance_micros`, 1,000,000 = USD 1).
+
+| Code | Meaning |
 |---|---|
-| `service_type` | `ws_avatar_batch` |
-| Input | `phone` |
-| Valid entries per task | 1,000–500,000 |
-| Country | Required; one country per task |
-| Poll interval | At least 30 seconds |
-| File formats | `.txt`, one-column `.csv` |
+| `40000` | Unsupported service type or conflicting request fields |
+| `40001` | Invalid JSON body |
+| `40002` | Invalid number |
+| `40100` | Missing or invalid API key |
+| `40200` | Insufficient balance |
+| `42200` | The number could not be determined at this time; no data, not charged |
+| `42900` | A usage quota is exhausted, or there are too many unfinished orders |
+| `42901` | All five in-flight slots are busy, or a multi check is already running; not charged, honor `Retry-After` |
+| `50303` | At capacity right now; not charged, retry after `Retry-After` seconds |
+| `50400` | Did not finish within its timeout; not charged |
+| `50300` | Validation service maintenance |
 
-The input amount is reserved on submission. Settlement charges checked entries and returns the remainder; failed tasks are refunded. See [current pricing](https://walookup.com/pricing) rather than assuming a fixed price. `GET /api/v1/balance` returns USD micros in `data.balance_micros`.
+Do not blindly repeat a request after an uncertain client-side timeout; check your balance or task first.
 
-`40000`/`40001` cover invalid requests or inputs; `40100` is an invalid key; `40200` is insufficient balance; `42900`/`42901` are rate/concurrency limits; `50300` is temporary maintenance. Honor `Retry-After`. Do not treat a request error or undetermined item as a determined negative result.
+## Runnable examples in seven languages
 
-## Language examples
+Every client reads the key from `WALOOKUP_API_KEY` and supports `MODE` = `single`, `batch`, `bulk`.
 
-Run from the repository root; use the commands and prerequisites in each language README.
-
-| Language | Example | Coverage |
+| Language | Folder | Run |
 |---|---|---|
-| Python | [examples/python](examples/python) | Submit and poll; print result metadata / URL |
-| Node.js | [examples/nodejs](examples/nodejs) | Submit and poll; print result metadata / URL |
-| Shell | [examples/shell](examples/shell) | Submit and poll; print result metadata / URL |
-| Go | [examples/go](examples/go) | Submit; prints the task ID in its JSON response |
-| PHP | [examples/php](examples/php) | Submit; prints the task ID in its JSON response |
-| Java | [examples/java](examples/java) | Query one existing task ID |
-| C# | [examples/csharp](examples/csharp) | Query one existing task ID |
+| Python | [`examples/python`](examples/python) | `python3 client.py` |
+| Node.js | [`examples/nodejs`](examples/nodejs) | `node client.js` |
+| Go | [`examples/go`](examples/go) | `go run .` |
+| Java | [`examples/java`](examples/java) | `java Client.java` |
+| C# | [`examples/csharp`](examples/csharp) | `dotnet run` |
+| PHP | [`examples/php`](examples/php) | `php client.php` |
+| Shell / curl | [`examples/shell`](examples/shell) | `./client.sh` |
 
-Read the key from `WALOOKUP_API_KEY` on a trusted server. `API_BASE_URL` is available for a trusted development/mock endpoint; never send a production key to an untrusted override. Do not expose keys in browser code or commit them.
+`examples/numbers.txt` contains reserved example identifiers that only show the file format. Use your own authorized list.
 
-## Official resources
+## Frequently asked questions
 
-- Product: https://walookup.com/products/ws_avatar_batch
+### Does `exists: false` mean the account does not exist?
+
+No. In a multi check it means that item produced no result. Only a determined answer such as `registered: false` is a negative.
+
+### What does the minimum billable count mean?
+
+If a task has billable results, at least the product's minimum is charged. A task with no billable results is refunded in full.
+
+### Where is the price?
+
+See the [WA Lookup pricing page](https://walookup.com/pricing). This repository does not hard-code prices.
+
+## Official resources and responsible use
+
 - Documentation: https://walookup.com/api-docs
 - Registration: https://walookup.com/register?utm_source=github&utm_medium=referral&utm_campaign=walookup_whatsapp-bulk-profile-api
 - Pricing: https://walookup.com/pricing
-- OpenAPI: [openapi.yaml](openapi.yaml)
-- Sample code license: [MIT](LICENSE)
+- OpenAPI contract: [`openapi.yaml`](openapi.yaml) · Machine-readable facts: [`product.json`](product.json) · [`llms.txt`](llms.txt)
+- License: [MIT](LICENSE) for the sample code
 
-Process only identifiers you are authorized to use. Third-party trademarks do not imply affiliation or endorsement.
+Process only identifiers you are authorized to check and follow applicable privacy laws and platform terms. WhatsApp and related marks belong to their owners; no affiliation or endorsement is implied.
 
-*Last reviewed: 2026-10-30 · Maintained by WA Lookup.*
+---
+
+*Last reviewed: 2026-11-30 · Maintained by WA Lookup.*
