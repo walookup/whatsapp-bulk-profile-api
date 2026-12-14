@@ -9,7 +9,11 @@
 
 ## Products
 - `ws_profile` — WhatsApp Avatar Analysis (phone number (E.164)): Check whether a number has a WhatsApp avatar, get the image URL, and read the portrait attributes of that avatar. Product page: https://walookup.com/products/ws_profile
-- `ws_profile_batch` — WhatsApp Bulk Avatar Analysis (phone number (E.164)): Upload a whole file of numbers: WhatsApp avatar URL plus what the avatar shows — category, age, gender, skin tone and hair colour. Product page: https://walookup.com/products/ws_profile_batch Bulk task: 1–500,000 entries, minimum billable 500.
+- `ws_profile_batch` — WhatsApp Bulk Avatar Analysis (phone number (E.164)): Upload a whole file of numbers: WhatsApp avatar URL plus what the avatar shows — category, age, gender, skin tone and hair colour. Product page: https://walookup.com/products/ws_profile Bulk task: 1–500,000 entries, minimum billable 500.
+
+Avatar analysis describes an image. Estimates can be unavailable or inaccurate and cannot verify identity. A synchronous result can omit `age`. Preserve an omitted age or blank CSV cell as unknown.
+
+CSV columns in order: `identifier`, `registered`, `avatar_url`, `category`, `age`, `gender`, `skin_color`, `hair_color`.
 
 ## Integration facts
 - Base URL: https://api.walookup.com. Auth header: X-API-Key. Envelope: {code, msg, data}; code 0 is success.
@@ -19,4 +23,4 @@
 - GET /api/v1/balance returns data.balance_micros.
 - Read the API key from WALOOKUP_API_KEY; never expose it in browser code.
 
-Last reviewed: 2026-11-30.
+Last reviewed: 2026-12-14.

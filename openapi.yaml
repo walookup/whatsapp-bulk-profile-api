@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: WA Lookup WhatsApp Avatar Analysis API
-  version: '2026-11-30'
+  version: '2026-12-14'
   description: Official WA Lookup contract for ws_profile, ws_profile_batch.
   contact:
     url: https://walookup.com/api-docs
@@ -28,7 +28,7 @@ x-products:
   name: WhatsApp Bulk Avatar Analysis
   mode: bulk
   input: phone
-  landing_page: https://walookup.com/products/ws_profile_batch
+  landing_page: https://walookup.com/products/ws_profile
   fields:
   - identifier
   - registered
@@ -288,8 +288,9 @@ components:
                 landscape, pet avatar or object. unknown when no portrait could be produced.'
             age: &id012
               type: integer
-              description: Estimated age as an integer, accurate to about 3 years and clamped to 0-80. Omitted when
-                it could not be estimated (for example when no gender was determined).
+              description: Estimated age from the image, omitted when unavailable.
+              minimum: 0
+              maximum: 80
             gender: &id013
               type: string
               description: male, female or unknown.
